@@ -106,10 +106,22 @@ and publishes to GitHub Pages on every push to `main` (Pages Source must be
 
 ## On each catalog refresh (the scheduled routine's checklist)
 
+0. **Reconcile first.** Branch from the latest `origin/main`. List open
+   `claude/peaceful-brown-*` PRs; port any still-relevant unmerged entries into
+   this run, then close the superseded PRs with a comment linking the new one.
+   At most one catalog PR may be open at a time. If `main` itself fails
+   typecheck/lint/tests, fix that first.
 1. Research the latest notable open-weight LLMs and inference hardware.
-2. For each candidate, verify against `config.json` (and `createdAt`).
+   Skip anything already in `KNOWN_MODELS` / `HARDWARE_PRESETS` (grep by
+   `hfRepoId` and name before adding).
+2. For each candidate, verify against `config.json` (and `createdAt`). If a
+   config can't be fetched or a field can't be verified, leave the model out.
 3. Add/update entries following the conventions above.
 4. Re-verify a sample of existing entries against `config.json`; fix drift.
-5. Bump `LAST_UPDATED` in `src/lib/constants.ts` and the date line in `README.md`.
-6. Run typecheck + lint + unit tests + build; all must pass.
-7. Commit and open a PR (do not push straight to `main`).
+5. Bump `LAST_UPDATED` in `src/lib/constants.ts` and the date line in
+   `README.md`. Do NOT list models or hardware in the README — the app is the list.
+6. Run typecheck + lint + unit tests + build + `npm run test:e2e`; all must pass.
+7. Commit and open a PR (never push to `main`, never merge). The PR body has a
+   table per new model: repo, fields read from `config.json`, `createdAt`, and
+   the source URL for param counts.
+8. Wait for the PR's CI checks; fix failures until green.
