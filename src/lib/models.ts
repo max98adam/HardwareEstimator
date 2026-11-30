@@ -1733,6 +1733,43 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
     maxContextK: 1024,
     capabilities: { vlm: false, thinking: true, toolUse: true },
   },
+  // Ling 3.2-air (model_type bailing_moe_v3_vl, BailingMoeV3VLForConditional
+  // Generation): natively multimodal "air"-scale MLA + KDA linear-hybrid MoE
+  // from Ant Group — successor to Ling 3.0-flash-VL at a smaller active-
+  // params count and new post-training. Same encoding as Ling 3.0-flash /
+  // Ling 3.1-flash / Kimi K3: `linear_hybrid` with the MLA latent as a single
+  // (kv_lora_rank + qk_rope = 576)-wide "head" and kvFactor=1, only the
+  // full-attention layers counted. Text-config verified against config.json
+  // on Hugging Face:
+  //   - num_hidden_layers 42, layer_group_size 6 → 42/6 = 7 MLA full-
+  //     attention + 35 KDA linear → fullLayers=7. Matches model card ("35
+  //     KDA + 7 Gated MLA (5:1)").
+  //   - MLA: kv_lora_rank 512, qk_rope_head_dim 64.
+  //   - 512 routed experts + 1 shared, num_experts_per_tok 8, moe_
+  //     intermediate_size 768, first_k_dense_replace 2.
+  //   - max_position_embeddings 262144 → 256K context.
+  //   - Wrapper config has vision_config (qwen3_moe_vit, 27 layers) → VLM
+  //     (image + video in, text out).
+  //   - Ships natively FP8 (quantization_config quant_method=fp8,
+  //     fmt=e4m3, block=128×128).
+  // Total 124B / active 5.5B per the model card (safetensors total ≈128B
+  // including vision tower). MIT license.
+  "ling-3.2-air": {
+    displayName: "Ling 3.2-air 124B-A5.5B (MoE, hybrid)",
+    brand: "InclusionAI",
+    hfRepoId: "inclusionAI/Ling-3.2-air",
+    params: 124e9,
+    activeParams: 5.5e9,
+    layers: 42,
+    kvHeads: 1,
+    headDim: 576, // MLA latent (kv_lora_rank 512 + qk_rope_head_dim 64)
+    kvFormula: "linear_hybrid",
+    fullLayers: 7, // 42 layers / layer_group_size 6 = 7 MLA full-attention layers
+    kvFactor: 1,
+    moe: true,
+    maxContextK: 256, // max_position_embeddings 262144 / 1024
+    capabilities: { vlm: true, thinking: true, toolUse: true },
+  },
   "ling-3.0-tiny": {
     // Smallest member of the Ling 3.0 family (model_type bailing_hybrid). Same
     // MLA-full + KDA-linear hybrid recipe as Ling 3.0-flash, just at a much
@@ -1787,6 +1824,58 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
     moe: true,
     maxContextK: 1024,
     capabilities: { vlm: false, thinking: false, toolUse: true },
+  },
+  // MiMo-V2.6-Pro-RL (model_type `mimo_v2`): Xiaomi's current flagship — same
+  // mimo_v2 hybrid SWA + global attention backbone as MiMo-V2.5-Pro (70 layers,
+  // kvHeads=8, head_dim 192 QK / 128 V, sliding_window=128, 384 routed experts
+  // / 8 active, 1M context). V2.6 Pro RL is the RL-post-trained successor —
+  // the V2.6 generation adds native multimodal (vision + audio) coverage on
+  // the same backbone. Architecture verified against config.json: hybrid_
+  // layer_pattern lists 10 zeros (full) + 60 ones (SWA), matching the model
+  // card's "70 / 60 / 10" layout. Total 1.02T / active 42B per the model
+  // card. MIT license.
+  "mimo-v2.6-pro": {
+    displayName: "MiMo V2.6 Pro 1T-A42B (MoE, hybrid)",
+    brand: "Xiaomi",
+    hfRepoId: "XiaomiMiMo/MiMo-V2.6-Pro-RL",
+    params: 1.02e12,
+    activeParams: 42e9,
+    layers: 70,
+    kvHeads: 8,
+    headDim: 160, // average of QK head_dim 192 and v_head_dim 128
+    kvFormula: "hybrid",
+    fullLayers: 10,
+    slidingWindow: 128,
+    moe: true,
+    maxContextK: 1024,
+    capabilities: { vlm: true, thinking: true, toolUse: true },
+  },
+  // MiMo-V2.6-Flash-RL (model_type `mimo_v2`): Xiaomi's mid-sized V2.6 sibling
+  // — same hybrid SWA + global attention recipe as V2.6 Pro but on a smaller
+  // 48-layer backbone and fewer / narrower experts. Architecture verified
+  // against config.json: num_hidden_layers=48, hybrid_layer_pattern lists 9
+  // zeros (full) + 39 ones (SWA), num_key_value_heads=4, head_dim=192 QK /
+  // v_head_dim=128 (encoded as the average head_dim=160 to reproduce the
+  // per-token KV bytes), sliding_window=128, n_routed_experts=256,
+  // num_experts_per_tok=8, max_position_embeddings 1048576 → 1M context,
+  // vision_config present → VLM. Total 309B / active 15B per the model card
+  // ("Architecture: Sparse MoE, 309B total / 15B activated parameters"). MIT
+  // license. Ships with an FP4-expert quantization (U8-packed in safetensors).
+  "mimo-v2.6-flash": {
+    displayName: "MiMo V2.6 Flash 309B-A15B (MoE, hybrid)",
+    brand: "Xiaomi",
+    hfRepoId: "XiaomiMiMo/MiMo-V2.6-Flash-RL",
+    params: 309e9,
+    activeParams: 15e9,
+    layers: 48,
+    kvHeads: 4,
+    headDim: 160, // average of QK head_dim 192 and v_head_dim 128
+    kvFormula: "hybrid",
+    fullLayers: 9,
+    slidingWindow: 128,
+    moe: true,
+    maxContextK: 1024,
+    capabilities: { vlm: true, thinking: true, toolUse: true },
   },
   // ── LG AI Research — EXAONE 4.5 (hybrid SWA + global, VLM) ────────────
   // EXAONE 4.5 33B (model_type exaone4_5): dense multimodal model wrapping
@@ -2090,6 +2179,74 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
     maxContextK: 256,
     capabilities: { vlm: false, thinking: true, toolUse: true },
   },
+  // GigaChat 4 (model_type gigachat4, GigaChat4ForCausalLM): Sber's next-
+  // generation open-weight MoE. Same hybrid attention family as GigaChat 3.5
+  // Ultra (MLA full-attention + GigaChat4GatedDeltaNet linear attention) but
+  // scaled up to 64 layers and a 1M context, plus a DeepSeek-style sparse-
+  // attention indexer (index_topk=2048) that only shrinks KV further at long
+  // context — so we model it as `linear_hybrid` with the MLA latent encoded
+  // as a single wide "head" (kvHeads=1, headDim=576, kvFactor=1), same
+  // convention as GigaChat 3.5 Ultra / Kimi K3 / Ling-flash. Architecture
+  // verified against config.json on Hugging Face:
+  //   - num_hidden_layers 64. full_attention_layers lists 16 indices
+  //     (3, 7, 11, …, 63 — every 4th layer) → fullLayers=16; the other 48
+  //     layers run GigaChat4GatedDeltaNet linear attention.
+  //   - MLA: kv_lora_rank 512, qk_rope_head_dim 64 → latent encoded as a
+  //     single (kv_lora_rank + qk_rope = 576)-wide head.
+  //   - 256 routed experts + 1 shared (n_shared_experts=1), num_experts_per
+  //     _tok 8, moe_intermediate_size 2048, first_k_dense_replace 3.
+  //   - max_position_embeddings 1048576 → 1024K context (YaRN factor 32 over
+  //     an original 32K base).
+  //   - No vision_config → text-only. Ships natively FP8 (quantization_
+  //     config fmt=e4m3).
+  // Total safetensors from HF API ≈710B; active 41B per the model card (and
+  // the "708B-A41B" repo name). MIT license.
+  "gigachat-4": {
+    displayName: "GigaChat 4 708B-A41B (MoE, hybrid)",
+    brand: "Sber",
+    hfRepoId: "ai-sage/GigaChat4-708B-A41B",
+    params: 710e9,
+    activeParams: 41e9,
+    layers: 64,
+    kvHeads: 1,
+    headDim: 576, // MLA latent (kv_lora_rank 512 + qk_rope_head_dim 64)
+    kvFormula: "linear_hybrid",
+    fullLayers: 16, // every 4th layer is MLA full-attention; the other 48 are KDA linear
+    kvFactor: 1,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // GigaChat 4 small (model_type gigachat4): the smaller sibling of GigaChat 4
+  // — same linear-hybrid MLA + GigaChat4GatedDeltaNet recipe, scaled down to
+  // 32 layers and a narrower expert layout. Architecture verified against
+  // config.json on Hugging Face:
+  //   - num_hidden_layers 32. full_attention_layers lists 8 indices (3, 7, 11,
+  //     15, 19, 23, 27, 31 — every 4th layer) → fullLayers=8.
+  //   - Same MLA latent (kv_lora_rank=512, qk_rope_head_dim=64) as GigaChat 4.
+  //   - 192 routed experts + 1 shared, num_experts_per_tok 8, first_k_dense_
+  //     replace 1.
+  //   - max_position_embeddings 1048576 → 1024K context.
+  //   - Text-only.
+  // Total safetensors ≈38B; active 4B per the model card ("37B-A4B" repo name).
+  // License: custom (model card marks the repo as "other", unlike the MIT-
+  // licensed flagship).
+  "gigachat-4-small": {
+    displayName: "GigaChat 4 37B-A4B (MoE, hybrid)",
+    brand: "Sber",
+    hfRepoId: "ai-sage/GigaChat4-37B-A4B",
+    params: 38e9,
+    activeParams: 4e9,
+    layers: 32,
+    kvHeads: 1,
+    headDim: 576, // MLA latent (kv_lora_rank 512 + qk_rope_head_dim 64)
+    kvFormula: "linear_hybrid",
+    fullLayers: 8,
+    kvFactor: 1,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
   // ── Meituan LongCat (MLA + sparse-attention indexer) ──────────────
   // LongCat 2.0 (attention_method=MLA, use_mla=1): Meituan's frontier open
   // MoE. Pure MLA (kv_lora_rank=512, qk_rope_head_dim=64) with a DeepSeek-
@@ -2115,6 +2272,40 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
     moe: true,
     maxContextK: 256,
     capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // LongCat 2.5 (model_type pro_v, LongcatCausalLM): Meituan's natively
+  // multimodal successor to LongCat 2.0. Same MLA + DeepSeek-style sparse-
+  // attention indexer (index_topk=2048) backbone — modeled as plain `mla`
+  // (safe KV upper bound; the DSA indexer only shrinks further at long
+  // context), same convention as LongCat 2.0 and DeepSeek V3.2 / GLM-5.x.
+  // Architecture verified against config.json on Hugging Face:
+  //   - num_layers 38 (config uses `num_layers`, not `num_hidden_layers`).
+  //   - attention_method=MLA, use_mla=1, kv_lora_rank=512, qk_rope_head_dim=64.
+  //   - 768 routed + 128 "zero" experts, moe_topk=12, no shared expert
+  //     (same expert layout as LongCat 2.0).
+  //   - max_position_embeddings 524288 → 512K context (2× LongCat 2.0's
+  //     256K native window).
+  //   - Natively multimodal per the model card ("native multimodal MoE model
+  //     for long-horizon agentic tasks") and the pipeline_tag=image-text-to-
+  //     text — the vision tower lives outside config.json's text core.
+  // Total safetensors ≈1.78T (same size as LongCat 2.0); active ≈48B per the
+  // model card ("1.6 trillion total parameters and approximately 48 billion
+  // activated per token"). MIT license.
+  "longcat-2.5": {
+    displayName: "LongCat 2.5 1.78T-A48B (MoE)",
+    brand: "Meituan",
+    hfRepoId: "meituan-longcat/LongCat-2.5",
+    params: 1.78e12,
+    activeParams: 48e9,
+    layers: 38,
+    kvHeads: 0,
+    headDim: 0,
+    kvFormula: "mla",
+    kvLoraRank: 512,
+    qkRopeHeadDim: 64,
+    moe: true,
+    maxContextK: 512, // max_position_embeddings 524288 / 1024
+    capabilities: { vlm: true, thinking: true, toolUse: true },
   },
   // ── Liquid AI — LFM3 (dense, conv + full + sliding hybrid) ────────────
   // LFM3-1.7B (model_type lfm3): Liquid AI's edge-focused dense model —
@@ -2268,6 +2459,13 @@ export const MODEL_RELEASE_DATES: Record<string, string> = {
   "hy4": "2026-10-29",
   "inkling-2-small": "2026-11-04",
   "inkling-2-mini": "2026-11-17",
+  // New in the 2026-11-30 refresh
+  "mimo-v2.6-pro": "2026-09-21",
+  "mimo-v2.6-flash": "2026-09-21",
+  "longcat-2.5": "2026-11-04",
+  "gigachat-4": "2026-11-20",
+  "gigachat-4-small": "2026-11-20",
+  "ling-3.2-air": "2026-11-23",
 };
 
 /**
@@ -2334,6 +2532,8 @@ export const MODEL_NVFP4_REPOS: Record<string, string> = {
   "deepseek-v4.1-flash": "nvidia/DeepSeek-V4.1-Flash-1017-NVFP4",
   // New in the 2026-11-09 refresh
   "mistral-large-4": "mistralai/Mistral-Large-4-1T-A52B-NVFP4",
+  // New in the 2026-11-30 refresh
+  "mimo-v2.6-flash": "nvidia/MiMo-V2.6-Flash-RL-NVFP4",
 };
 
 /**
@@ -2425,6 +2625,11 @@ export const MODEL_FP8_REPOS: Record<string, string> = {
   "mistral-large-4": "mistralai/Mistral-Large-4-1T-A52B",
   // New in the 2026-11-23 refresh
   "hy4": "tencent/Hy4-FP8",
+  // New in the 2026-11-30 refresh
+  "gigachat-4": "ai-sage/GigaChat4-708B-A41B-FP8",
+  // Ling-3.2-air ships natively FP8 (quantization_config quant_method=fp8,
+  // fmt=e4m3) — main repo serves as the FP8 build.
+  "ling-3.2-air": "inclusionAI/Ling-3.2-air",
 };
 
 // Enrich the catalog once at module load so every consumer of KnownModel
