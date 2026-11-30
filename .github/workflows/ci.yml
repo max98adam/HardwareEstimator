@@ -109,7 +109,7 @@ jobs:
   # ─── E2E tests ─────────────────────────────────────────────────────────
   e2e:
     name: E2E (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build
     steps:
       - uses: actions/checkout@v4
