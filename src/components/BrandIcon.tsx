@@ -99,6 +99,11 @@ const LETTER_BRANDS: Partial<
   Sber: { text: "S", bg: "#21A038" },
   Meituan: { text: "Mt", bg: "#FFC300" },
   LiquidAI: { text: "Lq", bg: "#0066FF" },
+  Reflection: { text: "Re", bg: "#1F2937" },
+  AlephAlpha: { text: "Aα", bg: "#8B5CF6" },
+  XingChen: { text: "X", bg: "#0072CE" },
+  KRAFTON: { text: "Kr", bg: "#E4002B" },
+  Nanbeige: { text: "Nb", bg: "#2F855A" },
 };
 
 export function BrandIcon({ brand, size = 14 }: BrandIconProps) {
