@@ -26,6 +26,14 @@ export const MODEL_BRANDS: { key: ModelBrand; label: string }[] = [
   { key: "Sber", label: "Sber GigaChat" },
   { key: "Meituan", label: "Meituan LongCat" },
   { key: "LiquidAI", label: "Liquid AI" },
+  { key: "Reflection", label: "Reflection AI" },
+  { key: "AlephAlpha", label: "Aleph Alpha" },
+  { key: "XingChen", label: "China Telecom Xing" },
+  { key: "KRAFTON", label: "KRAFTON Raon" },
+  { key: "Nanbeige", label: "Nanbeige" },
+  { key: "Amazon", label: "Amazon" },
+  { key: "OpenBMB", label: "OpenBMB MiniCPM" },
+  { key: "InfiX", label: "InfiX.ai" },
 ];
 
 export const KNOWN_MODELS: Record<string, KnownModel> = {
@@ -2339,6 +2347,325 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
     maxContextK: 256, // max_position_embeddings 262144 / 1024
     capabilities: { vlm: false, thinking: true, toolUse: true },
   },
+  // ── Catalog refresh 2026-11-30 (b) ──────────────────────────────────
+  // Ported from stale PR #28 (re-verified against config.json today).
+  // Tencent Hy-Memory 30B-A3B (model_type hy_v3, HYV3ForCausalLM): compact
+  // Hunyuan MoE tuned as a long-term-memory writer. Verified against
+  // config.json: num_hidden_layers 48, plain GQA (num_attention_heads 32,
+  // num_key_value_heads 4, head_dim 128), no sliding window / MLA. 128
+  // experts, num_experts_per_tok 8. max_position_embeddings 262144 → 256K.
+  // Total ≈30.06B (safetensors); ≈3B active per the model card. Text-only.
+  "hy-memory-30b-a3b": {
+    displayName: "Hunyuan Hy-Memory 30B-A3B (MoE)",
+    brand: "Tencent",
+    hfRepoId: "tencent/Hy-Memory-30B-A3B",
+    params: 30e9,
+    activeParams: 3e9,
+    layers: 48,
+    kvHeads: 4,
+    headDim: 128,
+    moe: true,
+    maxContextK: 256, // max_position_embeddings 262144 / 1024
+    capabilities: { vlm: false, thinking: false, toolUse: true },
+  },
+  // LFM2.5-24B-A2B (model_type lfm2_moe, Lfm2MoeForCausalLM): Liquid AI's
+  // MoE flagship. Verified against config.json: num_hidden_layers 40,
+  // layer_types = 10 full_attention + 30 "conv" (short convolution, constant
+  // state) → linear_hybrid with fullLayers 10. GQA on the attention layers:
+  // num_attention_heads 32, num_key_value_heads 8, no head_dim field →
+  // hidden_size 2048 / 32 = 64. 64 experts, top-4. max_position_embeddings
+  // 131072 → 128K. Total ≈23.97B (safetensors); ≈2B active per model card.
+  "lfm2.5-24b-a2b": {
+    displayName: "Liquid LFM2.5 24B-A2B (MoE, hybrid)",
+    brand: "LiquidAI",
+    hfRepoId: "LiquidAI/LFM2.5-24B-A2B",
+    params: 24e9,
+    activeParams: 2e9,
+    layers: 40,
+    kvHeads: 8,
+    headDim: 64,
+    kvFormula: "linear_hybrid",
+    fullLayers: 10,
+    moe: true,
+    maxContextK: 128, // max_position_embeddings 131072 / 1024
+    capabilities: { vlm: false, thinking: false, toolUse: true },
+  },
+  // Reflection AI Beam 1.0 (model_type beam, BeamForCausalLM). Verified
+  // against config.json: num_hidden_layers 52, layer_types = 43
+  // sliding_attention + 9 full_attention (indices 5,11,…,47 and 51) →
+  // hybrid, fullLayers 9, sliding_window 512. Both tiers share GQA dims:
+  // num_key_value_heads 8, head_dim 128. 256 experts, top-8.
+  // max_position_embeddings 1048576 → 1M. Total ≈501.3B (safetensors);
+  // 23B active per the model card / repo name. Apache-2.0.
+  "beam-1.0": {
+    displayName: "Reflection Beam 1.0 501B-A23B (MoE, hybrid)",
+    brand: "Reflection",
+    hfRepoId: "reflection/Beam-1.0-501B-A23B",
+    params: 501e9,
+    activeParams: 23e9,
+    layers: 52,
+    kvHeads: 8,
+    headDim: 128,
+    kvFormula: "hybrid",
+    fullLayers: 9,
+    slidingWindow: 512,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // Aleph Alpha Kolibri-1 (model_type kolibri1): German/English reasoning
+  // MoE. Verified against config.json: num_hidden_layers 50, layer_types =
+  // 40 sliding_attention + 10 full_attention (every 5th) → hybrid, fullLayers
+  // 10, sliding_window 513. GQA num_key_value_heads 4, head_dim 128. 384
+  // experts, top-6. max_position_embeddings 262144 → 256K (the card's 1M is
+  // a RoPE extension; we follow config). Total 78.1B / active 3.46B per the
+  // model card. Ships natively FP8. Apache-2.0.
+  "kolibri-1": {
+    displayName: "Aleph Alpha Kolibri-1 78B-A3.5B (MoE, hybrid)",
+    brand: "AlephAlpha",
+    hfRepoId: "Aleph-Alpha/Kolibri-1",
+    params: 78e9,
+    activeParams: 3.46e9,
+    layers: 50,
+    kvHeads: 4,
+    headDim: 128,
+    kvFormula: "hybrid",
+    fullLayers: 10,
+    slidingWindow: 513,
+    moe: true,
+    maxContextK: 256, // max_position_embeddings 262144 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // Kolibri-1.1 (model_type kolibri1_1): same 50-layer layout as Kolibri-1
+  // but the 10 global layers become `indexed_attention` (sparse attention
+  // with an indexer). Verified against config.json: layer_types = 40
+  // sliding_attention + 10 indexed_attention, sliding_window 513,
+  // num_key_value_heads 4, head_dim 128, 384 experts top-6,
+  // max_position_embeddings 262144 → 256K. Modeled as hybrid with the
+  // indexed layers counted as full — a safe upper bound (the indexer only
+  // shrinks attended KV). Total 75.1B / active 3.44B per model card. FP8.
+  "kolibri-1.1": {
+    displayName: "Aleph Alpha Kolibri-1.1 75B-A3.4B (MoE, hybrid)",
+    brand: "AlephAlpha",
+    hfRepoId: "Aleph-Alpha/Kolibri-1.1",
+    params: 75e9,
+    activeParams: 3.44e9,
+    layers: 50,
+    kvHeads: 4,
+    headDim: 128,
+    kvFormula: "hybrid",
+    fullLayers: 10,
+    slidingWindow: 513,
+    moe: true,
+    maxContextK: 256, // max_position_embeddings 262144 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // NVIDIA Nemotron 3.5 Super-VL 120B-A12B (model_type nemotron_h_omni, LLM
+  // nemotron_h). Verified against llm_config in config.json:
+  // layers_block_type = 40 mamba + 40 moe + 8 attention (88 blocks); Mamba-2
+  // state is constant so only the 8 attention layers grow → linear_hybrid,
+  // fullLayers 8. num_key_value_heads 2, head_dim 128. 512 routed + 1 shared
+  // experts, top-22. max_position_embeddings 1048576 → 1M. vision_config
+  // (RADIO) → VLM. Total ≈124.5B (safetensors incl. vision); 12B active per
+  // the model card. Same layers=88 convention as nemotron-3-super.
+  "nemotron-3.5-super-vl": {
+    displayName: "Nemotron 3.5 Super-VL 120B-A12B (MoE, hybrid)",
+    brand: "NVIDIA",
+    hfRepoId: "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+    params: 124e9,
+    activeParams: 12e9,
+    layers: 88,
+    kvHeads: 2,
+    headDim: 128,
+    kvFormula: "linear_hybrid",
+    fullLayers: 8,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: true, thinking: true, toolUse: true },
+  },
+  // Ported from stale PR #23. Ling 3.0-flash-VL (model_type
+  // bailing_moe_v3_vl): VLM sibling of ling-3.0-flash. Verified against
+  // text_config: num_hidden_layers 42, layer_group_size 6 → 7 MLA + 35
+  // linear (KDA) layers; kv_lora_rank 512 + qk_rope_head_dim 64 encoded as a
+  // single 576-wide head with kvFactor 1 (same as ling-3.0-flash). 512
+  // experts, top-8. max_position_embeddings 131072 → 128K. Total ≈124.8B
+  // (safetensors); ≈5B active (same expert layout as ling-3.0-flash). MIT.
+  "ling-3.0-flash-vl": {
+    displayName: "Ling 3.0-flash-VL 125B-A5B (MoE, hybrid)",
+    brand: "InclusionAI",
+    hfRepoId: "inclusionAI/Ling-3.0-flash-VL",
+    params: 125e9,
+    activeParams: 5e9,
+    layers: 42,
+    kvHeads: 1,
+    headDim: 576, // MLA latent (kv_lora_rank 512 + qk_rope_head_dim 64)
+    kvFormula: "linear_hybrid",
+    fullLayers: 7,
+    kvFactor: 1,
+    moe: true,
+    maxContextK: 128, // max_position_embeddings 131072 / 1024
+    capabilities: { vlm: true, thinking: true, toolUse: true },
+  },
+  // New releases. Xing4.1-Preview (China Telecom XingChen, formerly
+  // TeleChat; DeepseekV32ForCausalLM): MLA + DSA indexer → modeled as `mla`
+  // (DSA only shrinks KV further). Verified against config.json:
+  // num_hidden_layers 45, kv_lora_rank 512, qk_rope_head_dim 64, 256 routed
+  // + 1 shared experts, top-8, max_position_embeddings 1048576 → 1M.
+  // Total 285B / active 17B per the model card. Apache-2.0, text-only.
+  "xing-4.1-preview": {
+    displayName: "Xing4.1-Preview 285B-A17B (MoE)",
+    brand: "XingChen",
+    hfRepoId: "XingChen-AGI/Xing4.1-Preview",
+    params: 285e9,
+    activeParams: 17e9,
+    layers: 45,
+    kvHeads: 0,
+    headDim: 0,
+    kvFormula: "mla",
+    kvLoraRank: 512,
+    qkRopeHeadDim: 64,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // KRAFTON Raon-1-mini (model_type raon1_mini): 25 layers mixing MLA and
+  // Raon Delta Attention (a KDA-style linear layer, constant state).
+  // Verified against config.json: rda_config.mla_layers = [4,8,12,16,20,24,
+  // 25] (7 MLA, 1-indexed) and rda_layers lists the other 18 →
+  // linear_hybrid, fullLayers 7. MLA latent kv_lora_rank 512 +
+  // qk_rope_head_dim 64 encoded as one 576-wide head, kvFactor 1 (Kimi-
+  // Linear convention). 128 experts top-6 + 1 shared.
+  // max_position_embeddings 262144 → 256K. Total 28.8B / active 4.3B per
+  // the model card. Apache-2.0.
+  "raon-1-mini": {
+    displayName: "KRAFTON Raon-1-mini 28.8B-A4.3B (MoE, hybrid)",
+    brand: "KRAFTON",
+    hfRepoId: "KRAFTON/Raon-1-mini",
+    params: 28.8e9,
+    activeParams: 4.3e9,
+    layers: 25,
+    kvHeads: 1,
+    headDim: 576, // MLA latent (kv_lora_rank 512 + qk_rope_head_dim 64)
+    kvFormula: "linear_hybrid",
+    fullLayers: 7,
+    kvFactor: 1,
+    moe: true,
+    maxContextK: 256, // max_position_embeddings 262144 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // Nanbeige4.3-33B (LlamaForCausalLM): dense reasoning model. Verified
+  // against config.json: num_hidden_layers 52, num_attention_heads 56,
+  // num_key_value_heads 8, head_dim 128, max_position_embeddings 524288 →
+  // 512K. Total ≈33.1B (safetensors; dense). Apache-2.0.
+  "nanbeige-4.3-33b": {
+    displayName: "Nanbeige4.3 33B",
+    brand: "Nanbeige",
+    hfRepoId: "Nanbeige/Nanbeige4.3-33B",
+    params: 33.1e9,
+    layers: 52,
+    kvHeads: 8,
+    headDim: 128,
+    moe: false,
+    maxContextK: 512, // max_position_embeddings 524288 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // Qwen4-35B-A3B (model_type qwen4_moe): first Qwen4 release. Verified
+  // against config.json text_config: num_hidden_layers 40, layer_types =
+  // 10 full_attention + 30 linear_attention (full_attention_interval 4) →
+  // linear_hybrid, fullLayers 10. num_key_value_heads 2, head_dim 256.
+  // The full layers use an indexer-based sparse attention but still cache
+  // K/V for every token, so counting them as full is an upper bound (the
+  // small indexer cache — 1 head × 128, 4× compressed — is ignored).
+  // max_position_embeddings 1048576 → 1M. vision_config present → VLM.
+  // Params per the model card: "35B with 3B activated, plus 20B n-gram
+  // embedding and 2B MTP" — the n-gram embedding table is resident weight,
+  // so params = 35B + 20B = 55B (MTP excluded, as for DeepSeek V3).
+  // Apache-2.0.
+  "qwen4-35b-a3b": {
+    displayName: "Qwen4 35B-A3B (MoE, +20B n-gram emb.)",
+    brand: "Alibaba",
+    hfRepoId: "Qwen/Qwen4-35B-A3B",
+    params: 55e9,
+    activeParams: 3e9,
+    layers: 40,
+    kvHeads: 2,
+    headDim: 256,
+    kvFormula: "linear_hybrid",
+    fullLayers: 10,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: true, thinking: true, toolUse: true },
+  },
+  // Amazon Ergo (model_type ergo): Amazon's open-weight coding/agentic MoE.
+  // Verified against config.json: num_hidden_layers 64,
+  // global_attention_every_n_layers 4 → 16 global + 48 local layers,
+  // local_attention_window 512, num_key_value_heads 8, head_dim 128 →
+  // hybrid, slidingWindow 512, fullLayers 16. 256 routed experts, top-8 +
+  // shared. max_position_embeddings 1048576 → 1M. Main repo ships MXFP4
+  // weights (Ergo-bf16 is the full-precision sibling). 1.1T total / 55B
+  // active per the model card. Always reasons. Amazon Ergo Open-Weights
+  // License.
+  ergo: {
+    displayName: "Amazon Ergo 1.1T-A55B (MoE, hybrid)",
+    brand: "Amazon",
+    hfRepoId: "Amazon-FMR/Ergo",
+    params: 1.1e12,
+    activeParams: 55e9,
+    layers: 64,
+    kvHeads: 8,
+    headDim: 128,
+    kvFormula: "hybrid",
+    fullLayers: 16,
+    slidingWindow: 512,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // MiniCPM5-15B-A2.5B (model_type minicpm5_moe): OpenBMB on-device MoE.
+  // Verified against config.json: num_hidden_layers 28,
+  // num_key_value_heads 2, head_dim 128 (gated attention, plain GQA cache),
+  // max_position_embeddings 524288 → 512K. 160 routed experts, top-16 + 1
+  // shared. 15B total / 2.5B active per the model card. Apache-2.0.
+  "minicpm5-15b-a2.5b": {
+    displayName: "MiniCPM5 15B-A2.5B (MoE)",
+    brand: "OpenBMB",
+    hfRepoId: "openbmb/MiniCPM5-15B-A2.5B",
+    params: 15e9,
+    activeParams: 2.5e9,
+    layers: 28,
+    kvHeads: 2,
+    headDim: 128,
+    moe: true,
+    maxContextK: 512, // max_position_embeddings 524288 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // InfiX-V1-base (model_type infix_v1): InfiX.ai pre-trained base MoE.
+  // Verified against config.json: num_hidden_layers 42, layer_types = 12
+  // full_attention + 30 sliding_attention, sliding_window 512. SWA layers:
+  // swa_num_key_value_heads 8, swa_head_dim 192 (QK) / swa_v_head_dim 128
+  // → encoded as average headDim 160 (MiMo convention). Full layers:
+  // num_key_value_heads 4, head_dim 128, v_head_dim 128 → fullKvHeads 4,
+  // fullHeadDim 128. max_position_embeddings 262144 → 256K. 288 routed
+  // experts, top-13 + 1 shared. 209B total / 14B active per the model card.
+  // Base model (no chat/thinking/tool tuning). MIT.
+  "infix-v1-base": {
+    displayName: "InfiX-V1 Base 209B-A14B (MoE, hybrid)",
+    brand: "InfiX",
+    hfRepoId: "InfiX-ai/InfiX-V1-base",
+    params: 209e9,
+    activeParams: 14e9,
+    layers: 42,
+    kvHeads: 8,
+    headDim: 160, // average of SWA QK head_dim 192 and v_head_dim 128
+    kvFormula: "hybrid",
+    fullLayers: 12,
+    fullKvHeads: 4,
+    fullHeadDim: 128,
+    slidingWindow: 512,
+    moe: true,
+    maxContextK: 256, // max_position_embeddings 262144 / 1024
+    capabilities: { vlm: false, thinking: false, toolUse: false },
+  },
 };
 
 /**
@@ -2466,6 +2793,21 @@ export const MODEL_RELEASE_DATES: Record<string, string> = {
   "gigachat-4": "2026-11-20",
   "gigachat-4-small": "2026-11-20",
   "ling-3.2-air": "2026-11-23",
+  // New in the 2026-11-30 (b) refresh
+  "hy-memory-30b-a3b": "2026-10-15",
+  "lfm2.5-24b-a2b": "2026-10-12",
+  "beam-1.0": "2026-10-07",
+  "kolibri-1": "2026-10-02",
+  "kolibri-1.1": "2026-11-20",
+  "nemotron-3.5-super-vl": "2026-10-12",
+  "ling-3.0-flash-vl": "2026-09-04",
+  "xing-4.1-preview": "2026-11-25",
+  "raon-1-mini": "2026-11-24",
+  "nanbeige-4.3-33b": "2026-10-24",
+  "qwen4-35b-a3b": "2026-12-03",
+  ergo: "2026-11-23",
+  "minicpm5-15b-a2.5b": "2026-11-18",
+  "infix-v1-base": "2026-11-20",
 };
 
 /**
@@ -2534,6 +2876,13 @@ export const MODEL_NVFP4_REPOS: Record<string, string> = {
   "mistral-large-4": "mistralai/Mistral-Large-4-1T-A52B-NVFP4",
   // New in the 2026-11-30 refresh
   "mimo-v2.6-flash": "nvidia/MiMo-V2.6-Flash-RL-NVFP4",
+  // New in the 2026-11-30 (b) refresh
+  "kimi-k3.1-pro": "nvidia/Kimi-K3.1-Pro-NVFP4",
+  "beam-1.0": "reflection/Beam-1.0-501B-A23B-NVFP4",
+  "nemotron-3.5-super-vl": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4",
+  "ling-3.0-flash-vl": "inclusionAI/Ling-3.0-flash-VL-fp4",
+  "xing-4.1-preview": "XingChen-AGI/Xing4.1-Preview-NVFP4",
+  "raon-1-mini": "KRAFTON/Raon-1-mini-nvfp4",
 };
 
 /**
@@ -2630,6 +2979,16 @@ export const MODEL_FP8_REPOS: Record<string, string> = {
   // Ling-3.2-air ships natively FP8 (quantization_config quant_method=fp8,
   // fmt=e4m3) — main repo serves as the FP8 build.
   "ling-3.2-air": "inclusionAI/Ling-3.2-air",
+  // New in the 2026-11-30 (b) refresh
+  "hy-memory-30b-a3b": "tencent/Hy-Memory-30B-A3B-FP8",
+  "lfm2.5-24b-a2b": "LiquidAI/LFM2.5-24B-A2B-FP8",
+  "beam-1.0": "reflection/Beam-1.0-501B-A23B-FP8",
+  // Kolibri ships natively FP8 (safetensors F8_E4M3) — main repo is the FP8 build.
+  "kolibri-1": "Aleph-Alpha/Kolibri-1",
+  "kolibri-1.1": "Aleph-Alpha/Kolibri-1.1",
+  "xing-4.1-preview": "XingChen-AGI/Xing4.1-Preview-FP8",
+  "nanbeige-4.3-33b": "Nanbeige/Nanbeige4.3-33B-FP8",
+  "qwen4-35b-a3b": "Qwen/Qwen4-35B-A3B-FP8",
 };
 
 // Enrich the catalog once at module load so every consumer of KnownModel

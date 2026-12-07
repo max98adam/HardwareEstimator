@@ -8,7 +8,7 @@ A web calculator that estimates RAM, storage, and token throughput (TPS) for run
 
 This fork keeps the catalog current with the latest open-weight models and inference hardware (data-center GPUs, workstation cards, Apple Silicon), and covers GGUF, GPTQ, AWQ, MLX, FP8 and NVFP4 weight quantization. The full list lives in the app.
 
-_Last updated by Claude on 2026-11-30._ The model & hardware catalog is refreshed by a scheduled Claude Code routine — see [CLAUDE.md](./CLAUDE.md).
+_Last updated by Claude on 2026-12-07._ The model & hardware catalog is refreshed by a scheduled Claude Code routine — see [CLAUDE.md](./CLAUDE.md).
 
 ## Develop
 
