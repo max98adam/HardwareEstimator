@@ -104,6 +104,9 @@ const LETTER_BRANDS: Partial<
   XingChen: { text: "X", bg: "#0072CE" },
   KRAFTON: { text: "Kr", bg: "#E4002B" },
   Nanbeige: { text: "Nb", bg: "#2F855A" },
+  Amazon: { text: "a", bg: "#FF9900" },
+  OpenBMB: { text: "CPM", bg: "#1D6FD0" },
+  InfiX: { text: "iX", bg: "#FF5500" },
 };
 
 export function BrandIcon({ brand, size = 14 }: BrandIconProps) {

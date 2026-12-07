@@ -31,6 +31,9 @@ export const MODEL_BRANDS: { key: ModelBrand; label: string }[] = [
   { key: "XingChen", label: "China Telecom Xing" },
   { key: "KRAFTON", label: "KRAFTON Raon" },
   { key: "Nanbeige", label: "Nanbeige" },
+  { key: "Amazon", label: "Amazon" },
+  { key: "OpenBMB", label: "OpenBMB MiniCPM" },
+  { key: "InfiX", label: "InfiX.ai" },
 ];
 
 export const KNOWN_MODELS: Record<string, KnownModel> = {
@@ -2566,6 +2569,103 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
     maxContextK: 512, // max_position_embeddings 524288 / 1024
     capabilities: { vlm: false, thinking: true, toolUse: true },
   },
+  // Qwen4-35B-A3B (model_type qwen4_moe): first Qwen4 release. Verified
+  // against config.json text_config: num_hidden_layers 40, layer_types =
+  // 10 full_attention + 30 linear_attention (full_attention_interval 4) →
+  // linear_hybrid, fullLayers 10. num_key_value_heads 2, head_dim 256.
+  // The full layers use an indexer-based sparse attention but still cache
+  // K/V for every token, so counting them as full is an upper bound (the
+  // small indexer cache — 1 head × 128, 4× compressed — is ignored).
+  // max_position_embeddings 1048576 → 1M. vision_config present → VLM.
+  // Params per the model card: "35B with 3B activated, plus 20B n-gram
+  // embedding and 2B MTP" — the n-gram embedding table is resident weight,
+  // so params = 35B + 20B = 55B (MTP excluded, as for DeepSeek V3).
+  // Apache-2.0.
+  "qwen4-35b-a3b": {
+    displayName: "Qwen4 35B-A3B (MoE, +20B n-gram emb.)",
+    brand: "Alibaba",
+    hfRepoId: "Qwen/Qwen4-35B-A3B",
+    params: 55e9,
+    activeParams: 3e9,
+    layers: 40,
+    kvHeads: 2,
+    headDim: 256,
+    kvFormula: "linear_hybrid",
+    fullLayers: 10,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: true, thinking: true, toolUse: true },
+  },
+  // Amazon Ergo (model_type ergo): Amazon's open-weight coding/agentic MoE.
+  // Verified against config.json: num_hidden_layers 64,
+  // global_attention_every_n_layers 4 → 16 global + 48 local layers,
+  // local_attention_window 512, num_key_value_heads 8, head_dim 128 →
+  // hybrid, slidingWindow 512, fullLayers 16. 256 routed experts, top-8 +
+  // shared. max_position_embeddings 1048576 → 1M. Main repo ships MXFP4
+  // weights (Ergo-bf16 is the full-precision sibling). 1.1T total / 55B
+  // active per the model card. Always reasons. Amazon Ergo Open-Weights
+  // License.
+  ergo: {
+    displayName: "Amazon Ergo 1.1T-A55B (MoE, hybrid)",
+    brand: "Amazon",
+    hfRepoId: "Amazon-FMR/Ergo",
+    params: 1.1e12,
+    activeParams: 55e9,
+    layers: 64,
+    kvHeads: 8,
+    headDim: 128,
+    kvFormula: "hybrid",
+    fullLayers: 16,
+    slidingWindow: 512,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // MiniCPM5-15B-A2.5B (model_type minicpm5_moe): OpenBMB on-device MoE.
+  // Verified against config.json: num_hidden_layers 28,
+  // num_key_value_heads 2, head_dim 128 (gated attention, plain GQA cache),
+  // max_position_embeddings 524288 → 512K. 160 routed experts, top-16 + 1
+  // shared. 15B total / 2.5B active per the model card. Apache-2.0.
+  "minicpm5-15b-a2.5b": {
+    displayName: "MiniCPM5 15B-A2.5B (MoE)",
+    brand: "OpenBMB",
+    hfRepoId: "openbmb/MiniCPM5-15B-A2.5B",
+    params: 15e9,
+    activeParams: 2.5e9,
+    layers: 28,
+    kvHeads: 2,
+    headDim: 128,
+    moe: true,
+    maxContextK: 512, // max_position_embeddings 524288 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // InfiX-V1-base (model_type infix_v1): InfiX.ai pre-trained base MoE.
+  // Verified against config.json: num_hidden_layers 42, layer_types = 12
+  // full_attention + 30 sliding_attention, sliding_window 512. SWA layers:
+  // swa_num_key_value_heads 8, swa_head_dim 192 (QK) / swa_v_head_dim 128
+  // → encoded as average headDim 160 (MiMo convention). Full layers:
+  // num_key_value_heads 4, head_dim 128, v_head_dim 128 → fullKvHeads 4,
+  // fullHeadDim 128. max_position_embeddings 262144 → 256K. 288 routed
+  // experts, top-13 + 1 shared. 209B total / 14B active per the model card.
+  // Base model (no chat/thinking/tool tuning). MIT.
+  "infix-v1-base": {
+    displayName: "InfiX-V1 Base 209B-A14B (MoE, hybrid)",
+    brand: "InfiX",
+    hfRepoId: "InfiX-ai/InfiX-V1-base",
+    params: 209e9,
+    activeParams: 14e9,
+    layers: 42,
+    kvHeads: 8,
+    headDim: 160, // average of SWA QK head_dim 192 and v_head_dim 128
+    kvFormula: "hybrid",
+    fullLayers: 12,
+    fullKvHeads: 4,
+    fullHeadDim: 128,
+    slidingWindow: 512,
+    moe: true,
+    maxContextK: 256, // max_position_embeddings 262144 / 1024
+    capabilities: { vlm: false, thinking: false, toolUse: false },
+  },
 };
 
 /**
@@ -2704,6 +2804,10 @@ export const MODEL_RELEASE_DATES: Record<string, string> = {
   "xing-4.1-preview": "2026-11-25",
   "raon-1-mini": "2026-11-24",
   "nanbeige-4.3-33b": "2026-10-24",
+  "qwen4-35b-a3b": "2026-12-03",
+  ergo: "2026-11-23",
+  "minicpm5-15b-a2.5b": "2026-11-18",
+  "infix-v1-base": "2026-11-20",
 };
 
 /**
@@ -2884,6 +2988,7 @@ export const MODEL_FP8_REPOS: Record<string, string> = {
   "kolibri-1.1": "Aleph-Alpha/Kolibri-1.1",
   "xing-4.1-preview": "XingChen-AGI/Xing4.1-Preview-FP8",
   "nanbeige-4.3-33b": "Nanbeige/Nanbeige4.3-33B-FP8",
+  "qwen4-35b-a3b": "Qwen/Qwen4-35B-A3B-FP8",
 };
 
 // Enrich the catalog once at module load so every consumer of KnownModel

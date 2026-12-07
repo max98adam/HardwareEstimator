@@ -36,7 +36,10 @@ export type ModelBrand =
   | "AlephAlpha"
   | "XingChen"
   | "KRAFTON"
-  | "Nanbeige";
+  | "Nanbeige"
+  | "Amazon"
+  | "OpenBMB"
+  | "InfiX";
 
 /**
  * Architecture parameters of a model.
