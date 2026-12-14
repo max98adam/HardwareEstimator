@@ -39,7 +39,9 @@ export type ModelBrand =
   | "Nanbeige"
   | "Amazon"
   | "OpenBMB"
-  | "InfiX";
+  | "InfiX"
+  | "AllenAI"
+  | "NexAGI";
 
 /**
  * Architecture parameters of a model.

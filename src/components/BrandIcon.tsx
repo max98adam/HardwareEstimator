@@ -107,6 +107,8 @@ const LETTER_BRANDS: Partial<
   Amazon: { text: "a", bg: "#FF9900" },
   OpenBMB: { text: "CPM", bg: "#1D6FD0" },
   InfiX: { text: "iX", bg: "#FF5500" },
+  AllenAI: { text: "Ai2", bg: "#F0529C" },
+  NexAGI: { text: "Nx", bg: "#2563EB" },
 };
 
 export function BrandIcon({ brand, size = 14 }: BrandIconProps) {

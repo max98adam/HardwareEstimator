@@ -34,6 +34,8 @@ export const MODEL_BRANDS: { key: ModelBrand; label: string }[] = [
   { key: "Amazon", label: "Amazon" },
   { key: "OpenBMB", label: "OpenBMB MiniCPM" },
   { key: "InfiX", label: "InfiX.ai" },
+  { key: "AllenAI", label: "Ai2 (Allen Institute)" },
+  { key: "NexAGI", label: "Nex AGI" },
 ];
 
 export const KNOWN_MODELS: Record<string, KnownModel> = {
@@ -2666,6 +2668,112 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
     maxContextK: 256, // max_position_embeddings 262144 / 1024
     capabilities: { vlm: false, thinking: false, toolUse: false },
   },
+  // ── New in the 2026-12-14 refresh ─────────────────────────────────
+  // Ling-3.2-flash (model_type bailing_moe_v3_vl → text_config bailing_hybrid):
+  // larger sibling of Ling-3.2-air, using the same MLA-full + KDA-linear hybrid.
+  // Verified against config.json text_config: num_hidden_layers 72,
+  // layer_group_size 8 → 72/8 = 9 MLA full-attention layers (the rest are
+  // KDA linear). kv_lora_rank 512 + qk_rope_head_dim 64 → a single 576-wide
+  // latent "head", kvFactor 1 (same convention as Ling-3.2-air / Kimi-Linear).
+  // 512 routed experts, num_experts_per_tok 8. max_position_embeddings 262144
+  // → 256K (the card's 1M figure is a YaRN override, not the config value).
+  // vision_config (qwen3_moe_vit) → VLM. Ships natively FP8
+  // (quantization_config quant_method=fp8, fmt=e4m3). Total 560B / active 25B
+  // per the model card. MIT license.
+  "ling-3.2-flash": {
+    displayName: "Ling 3.2-flash 560B-A25B (MoE, hybrid)",
+    brand: "InclusionAI",
+    hfRepoId: "inclusionAI/Ling-3.2-flash",
+    params: 560e9,
+    activeParams: 25e9,
+    layers: 72,
+    kvHeads: 1,
+    headDim: 576, // MLA latent (kv_lora_rank 512 + qk_rope_head_dim 64)
+    kvFormula: "linear_hybrid",
+    fullLayers: 9, // 72 layers / layer_group_size 8 = 9 MLA full-attention layers
+    kvFactor: 1,
+    moe: true,
+    maxContextK: 256, // max_position_embeddings 262144 / 1024
+    capabilities: { vlm: true, thinking: true, toolUse: true },
+  },
+  // Nex N3-266B-Base (model_type nex_n3): a DeepSeek-V4-style CSA/HCA sparse
+  // attention MoE base model from nex-agi. Verified against config.json:
+  // num_hidden_layers 43, num_key_value_heads 1, head_dim 512,
+  // sliding_window 128, compress_ratios = 2×0 (sliding) + 21×4 (CSA) + 20×128
+  // (HCA), max_position_embeddings 1048576 → 1M. Modeled with the DeepSeek V4
+  // approximation (hybrid, fullLayers = CSA count, head_dim 512 folded with
+  // CSA's 4× compression → fullHeadDim 128, slidingWindow 128). This is an
+  // approximation, not an exact KV formula. Raw pretrained base: no
+  // instruction tuning. Total 265.4B / active 13.8B per the model card.
+  // Apache-2.0.
+  "nex-n3-266b-base": {
+    displayName: "Nex N3 266B-A13.8B Base (MoE)",
+    brand: "NexAGI",
+    hfRepoId: "nex-agi/Nex-N3-266B-Base",
+    params: 265.4e9,
+    activeParams: 13.8e9,
+    layers: 43,
+    kvHeads: 1,
+    headDim: 512,
+    kvFormula: "hybrid",
+    fullLayers: 21, // CSA layers (compress_ratio=4): 21 of 43 in config.json
+    fullKvHeads: 1,
+    fullHeadDim: 128, // head_dim 512 with CSA's 4× sequence compression folded in
+    slidingWindow: 128,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: false, thinking: false, toolUse: false },
+  },
+  // Nanbeige4.3-3B (model_type nanbeige): a looped transformer. config.json
+  // has num_hidden_layers 22 and num_loops 2. modeling_nanbeige.py
+  // (NanbeigeLoopAttention) gives each loop its own KV-cache index
+  // (loop_idx × num_physical_layers + layer_idx), so the KV cache grows over
+  // 22 × 2 = 44 effective layers. That is why `layers` is 44 here.
+  // num_key_value_heads 8, head_dim 128, max_position_embeddings 524288 →
+  // 512K. Dense; 4.17B total in safetensors (3B non-embedding per the card,
+  // with untied embeddings). Apache-2.0.
+  "nanbeige-4.3-3b": {
+    displayName: "Nanbeige4.3 3B (looped ×2)",
+    brand: "Nanbeige",
+    hfRepoId: "Nanbeige/Nanbeige4.3-3B",
+    params: 4.17e9,
+    layers: 44, // 22 physical layers × num_loops 2, each loop with its own KV cache
+    kvHeads: 8,
+    headDim: 128,
+    moe: false,
+    maxContextK: 512, // max_position_embeddings 524288 / 1024
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // Ai2 Molmo3 (model_type molmo3): a vision-language model with pointing and
+  // 3D/spatial grounding, built on a Qwen3 text decoder. Verified against
+  // config.json text_config: 8B and 4B both have num_hidden_layers 36,
+  // num_key_value_heads 8, head_dim 128, max_position_embeddings 16384 → 16K
+  // (the card says Molmo3 skips long-context training). vision_config → VLM.
+  // Totals from safetensors: 8.70B and 4.88B (dense). Apache-2.0.
+  "molmo3-8b": {
+    displayName: "Molmo3 8B (VLM)",
+    brand: "AllenAI",
+    hfRepoId: "allenai/Molmo3-8B",
+    params: 8.7e9,
+    layers: 36,
+    kvHeads: 8,
+    headDim: 128,
+    moe: false,
+    maxContextK: 16, // max_position_embeddings 16384 / 1024
+    capabilities: { vlm: true, thinking: false, toolUse: false },
+  },
+  "molmo3-4b": {
+    displayName: "Molmo3 4B (VLM)",
+    brand: "AllenAI",
+    hfRepoId: "allenai/Molmo3-4B",
+    params: 4.88e9,
+    layers: 36,
+    kvHeads: 8,
+    headDim: 128,
+    moe: false,
+    maxContextK: 16, // max_position_embeddings 16384 / 1024
+    capabilities: { vlm: true, thinking: false, toolUse: false },
+  },
 };
 
 /**
@@ -2808,6 +2916,12 @@ export const MODEL_RELEASE_DATES: Record<string, string> = {
   ergo: "2026-11-23",
   "minicpm5-15b-a2.5b": "2026-11-18",
   "infix-v1-base": "2026-11-20",
+  // New in the 2026-12-14 refresh
+  "ling-3.2-flash": "2026-12-07",
+  "nex-n3-266b-base": "2026-12-06",
+  "nanbeige-4.3-3b": "2026-12-08",
+  "molmo3-8b": "2026-12-02",
+  "molmo3-4b": "2026-11-24",
 };
 
 /**
@@ -2989,6 +3103,10 @@ export const MODEL_FP8_REPOS: Record<string, string> = {
   "xing-4.1-preview": "XingChen-AGI/Xing4.1-Preview-FP8",
   "nanbeige-4.3-33b": "Nanbeige/Nanbeige4.3-33B-FP8",
   "qwen4-35b-a3b": "Qwen/Qwen4-35B-A3B-FP8",
+  // New in the 2026-12-14 refresh
+  // Ling-3.2-flash ships natively FP8 (quant_method=fp8, fmt=e4m3) — main repo is the FP8 build.
+  "ling-3.2-flash": "inclusionAI/Ling-3.2-flash",
+  "nanbeige-4.3-3b": "Nanbeige/Nanbeige4.3-3B-FP8",
 };
 
 // Enrich the catalog once at module load so every consumer of KnownModel
