@@ -31,7 +31,17 @@ export type ModelBrand =
   | "Tencent"
   | "Sber"
   | "Meituan"
-  | "LiquidAI";
+  | "LiquidAI"
+  | "Reflection"
+  | "AlephAlpha"
+  | "XingChen"
+  | "KRAFTON"
+  | "Nanbeige"
+  | "Amazon"
+  | "OpenBMB"
+  | "InfiX"
+  | "AllenAI"
+  | "NexAGI";
 
 /**
  * Architecture parameters of a model.
