@@ -846,6 +846,29 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
     maxContextK: 256,
     capabilities: { vlm: false, thinking: true, toolUse: true },
   },
+  // Nemotron-Labs Cascade-3 (nemotron_h, NemotronHForCausalLM): agentic-coding
+  // post-train of NVIDIA-Nemotron-3-Nano-30B-A3B-Base. Verified against
+  // config.json — num_hidden_layers 52 with hybrid_override_pattern reporting
+  // 6 `*` (attention), 23 `M` (mamba), 23 `E` (MoE). Only the 6 attention
+  // layers grow KV → `linear_hybrid`, fullLayers=6. num_key_value_heads 2,
+  // head_dim 128, max_position_embeddings 1048576 → 1M. Total 31.58B from the
+  // checkpoint index (model card); ~3B active per the model designation.
+  // Thinking + tool calling per the card. OpenMDW-1.1 license.
+  "nemotron-labs-cascade-3": {
+    displayName: "Nemotron-Labs Cascade-3 30B-A3B (MoE, hybrid)",
+    brand: "NVIDIA",
+    hfRepoId: "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+    params: 31.6e9,
+    activeParams: 3e9,
+    layers: 52,
+    kvHeads: 2,
+    headDim: 128,
+    kvFormula: "linear_hybrid",
+    fullLayers: 6,
+    moe: true,
+    maxContextK: 1024,
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
   // ── DeepSeek (standard + MLA) ─────────────────────────────────────
   "deepseek-r1-distill-7b": {
     displayName: "DeepSeek R1 Distill 7B",
@@ -1005,8 +1028,10 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
   // hybrid attention family but with a refined "CSA2" scheme
   // (Full/Reindex/Reuse modes) plus FP4-native KV caching that shrinks the
   // global KV footprint to ~890 bytes/token (~¼ of V4-Flash-0731 per the model
-  // card). Updated 2026-11 to the dated V4.1-Flash-1017 release — the model
-  // card calls it "a minor update" with better reasoning / coding / agentic
+  // card). Updated 2026-11 to the dated V4.1-Flash-1017 release, and
+  // 2026-12 to the V4.1-Flash-1214 checkpoint (config.json identical to
+  // -1017 — empty sorted-key diff; safetensors total unchanged at 763.2B). The
+  // -1017 card calls it "a minor update" with better reasoning / coding / agentic
   // scores; architecture is unchanged (compress_ratios still 20 full + 18
   // compressed + 2 special), only the expert layout grew (n_routed_experts
   // 288→384, num_experts_per_tok 8→6) and the safetensors total moved from
@@ -1030,10 +1055,10 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
   "deepseek-v4.1-flash": {
     displayName: "DeepSeek V4.1-Flash 763B-A16B (MoE)",
     brand: "DeepSeek",
-    // Points at the 2026-10-17 dated official checkpoint, mirroring the
-    // -0731 / -0813 pattern used for V4-Flash / V4-Pro. Same architecture
-    // as the earlier un-dated DeepSeek-V4.1-Flash staging repo.
-    hfRepoId: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    // Points at the latest dated official checkpoint (2026-12-12 -1214),
+    // mirroring the -0731 / -0813 pattern used for V4-Flash / V4-Pro. Same
+    // architecture as -1017 and the earlier un-dated staging repo.
+    hfRepoId: "deepseek-ai/DeepSeek-V4.1-Flash-1214",
     params: 763e9,
     activeParams: 16e9,
     layers: 40,
@@ -2867,6 +2892,7 @@ export const MODEL_RELEASE_DATES: Record<string, string> = {
   "granite-4.2-8b": "2026-08-07",
   "granite-4.2-30b": "2026-08-07",
   "nemotron-3-super": "2026-03-10",
+  "nemotron-labs-cascade-3": "2026-12-18",
   "ling-2.6-flash": "2026-04-28",
   "ling-3.0-flash": "2026-08-02",
   "k-exaone-2.0": "2026-07-29",
@@ -2883,7 +2909,7 @@ export const MODEL_RELEASE_DATES: Record<string, string> = {
   "muse-glimmer-30b": "2026-08-09",
   // New in the 2026-09-21 refresh
   "glm-5.3": "2026-08-25",
-  "deepseek-v4.1-flash": "2026-10-17", // dated DeepSeek-V4.1-Flash-1017 checkpoint
+  "deepseek-v4.1-flash": "2026-12-12", // dated DeepSeek-V4.1-Flash-1214 checkpoint
   // New in the 2026-10-12 refresh
   "hy4-preview": "2026-08-27",
   // New in the 2026-11-09 refresh
@@ -2985,6 +3011,7 @@ export const MODEL_NVFP4_REPOS: Record<string, string> = {
   "muse-glimmer-30b": "RedHatAI/Muse-Glimmer-30B-NVFP4",
   // New in the 2026-09-21 refresh
   "glm-5.3": "nvidia/GLM-5.3-NVFP4",
+  // Still the -1017 NVFP4 build (same architecture); no -1214 NVFP4 yet.
   "deepseek-v4.1-flash": "nvidia/DeepSeek-V4.1-Flash-1017-NVFP4",
   // New in the 2026-11-09 refresh
   "mistral-large-4": "mistralai/Mistral-Large-4-1T-A52B-NVFP4",
@@ -2997,6 +3024,9 @@ export const MODEL_NVFP4_REPOS: Record<string, string> = {
   "ling-3.0-flash-vl": "inclusionAI/Ling-3.0-flash-VL-fp4",
   "xing-4.1-preview": "XingChen-AGI/Xing4.1-Preview-NVFP4",
   "raon-1-mini": "KRAFTON/Raon-1-mini-nvfp4",
+  // New in the 2026-12-21 refresh
+  "qwen4-35b-a3b": "nvidia/Qwen4-35B-A3B-NVFP4",
+  ergo: "nvidia/Amazon-FMR-Ergo-NVFP4",
 };
 
 /**
@@ -3079,8 +3109,8 @@ export const MODEL_FP8_REPOS: Record<string, string> = {
   // New in the 2026-09-21 refresh
   // GLM-5.3 ships natively FP8 (quantization_config fmt=e4m3).
   "glm-5.3": "zai-org/GLM-5.3",
-  // DeepSeek V4.1-Flash-1017 ships natively FP8 (quant_method=fp8, expert_dtype=fp4).
-  "deepseek-v4.1-flash": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  // DeepSeek V4.1-Flash-1214 ships natively FP8 (quant_method=fp8, expert_dtype=fp4).
+  "deepseek-v4.1-flash": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   // New in the 2026-10-12 refresh
   "hy4-preview": "tencent/Hy4-preview-FP8",
   // New in the 2026-11-02 refresh
