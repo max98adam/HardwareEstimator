@@ -41,7 +41,12 @@ export type ModelBrand =
   | "OpenBMB"
   | "InfiX"
   | "AllenAI"
-  | "NexAGI";
+  | "NexAGI"
+  | "ThirdIntelligence"
+  | "GeneralReasoning"
+  | "LLMjp"
+  | "Recursive"
+  | "Maincode";
 
 /**
  * Architecture parameters of a model.

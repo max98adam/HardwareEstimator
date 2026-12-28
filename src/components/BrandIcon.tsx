@@ -109,6 +109,11 @@ const LETTER_BRANDS: Partial<
   InfiX: { text: "iX", bg: "#FF5500" },
   AllenAI: { text: "Ai2", bg: "#F0529C" },
   NexAGI: { text: "Nx", bg: "#2563EB" },
+  ThirdIntelligence: { text: "ed", bg: "#0F766E" },
+  GeneralReasoning: { text: "GR", bg: "#7C2D12" },
+  LLMjp: { text: "jp", bg: "#BC002D" },
+  Recursive: { text: "Rc", bg: "#111827" },
+  Maincode: { text: "Mc", bg: "#16A34A" },
 };
 
 export function BrandIcon({ brand, size = 14 }: BrandIconProps) {

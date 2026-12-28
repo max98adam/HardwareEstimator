@@ -36,6 +36,11 @@ export const MODEL_BRANDS: { key: ModelBrand; label: string }[] = [
   { key: "InfiX", label: "InfiX.ai" },
   { key: "AllenAI", label: "Ai2 (Allen Institute)" },
   { key: "NexAGI", label: "Nex AGI" },
+  { key: "ThirdIntelligence", label: "Third Intelligence (edama)" },
+  { key: "GeneralReasoning", label: "General Reasoning" },
+  { key: "LLMjp", label: "LLM-jp" },
+  { key: "Recursive", label: "Recursive" },
+  { key: "Maincode", label: "Maincode" },
 ];
 
 export const KNOWN_MODELS: Record<string, KnownModel> = {
@@ -2347,15 +2352,14 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
   // alternates convolution layers (fixed-size recurrent state, ≈0 KV cache)
   // with full-attention and tiny sliding-window-attention blocks. Architecture
   // verified against config.json on Hugging Face:
-  //   - num_hidden_layers 24. layer_types is 12 × conv + 6 × full_attention + 6
-  //     × sliding_attention (sliding_window=256), repeating a
-  //     "conv, conv, full, conv, sliding, conv, …" block.
+  //   - num_hidden_layers 24. layer_types is 13 × conv + 6 × full_attention + 5
+  //     × sliding_attention (sliding_window=256) (re-checked 2026-12-28).
   //   - num_key_value_heads 4, head_dim 128 (on the attention layers).
   //   - max_position_embeddings 262144 → 256K context.
   //   - Dense (no MoE). Trained in bf16.
   // Modelled as `linear_hybrid`: only the 6 full-attention layers carry a KV
-  // cache that grows with T; the 12 conv layers behave like linear attention
-  // (fixed-size state, ≈0) and the 6 sliding layers have a tight 256-token
+  // cache that grows with T; the 13 conv layers behave like linear attention
+  // (fixed-size state, ≈0) and the 5 sliding layers have a tight 256-token
   // window that stays negligible at long context — same convention as how
   // Nemotron-H's selective-attention blocks are counted. License: lfm1.0
   // (open-weight, commercial use requires separate licensing above a scale
@@ -2799,6 +2803,170 @@ export const KNOWN_MODELS: Record<string, KnownModel> = {
     maxContextK: 16, // max_position_embeddings 16384 / 1024
     capabilities: { vlm: true, thinking: false, toolUse: false },
   },
+  // ── Catalog refresh 2026-12-28 ───────────────────────────────────
+  // Ling-3.3-flash (bailing_moe_v3_vl): same text architecture as Ling-3.2-flash
+  // with a native 1M context. Verified against config.json text_config:
+  // num_hidden_layers 72; layer_group_size is now a per-layer list with 9
+  // zeros (MLA layers 7, 15, …, 71) and 63 KDA linear layers; kv_lora_rank 512
+  // + qk_rope_head_dim 64 → 576-wide latent; max_position_embeddings 1048576
+  // → 1M; vision_config → VLM; ships natively FP8 (e4m3). 560B total / 25B
+  // active per the model card.
+  "ling-3.3-flash": {
+    displayName: "Ling 3.3-flash 560B-A25B (MoE, hybrid)",
+    brand: "InclusionAI",
+    hfRepoId: "inclusionAI/Ling-3.3-flash",
+    params: 560e9,
+    activeParams: 25e9,
+    layers: 72,
+    kvHeads: 1,
+    headDim: 576, // MLA latent (kv_lora_rank 512 + qk_rope_head_dim 64)
+    kvFormula: "linear_hybrid",
+    fullLayers: 9, // 9 zero entries in layer_group_size = MLA full-attention layers
+    kvFactor: 1,
+    moe: true,
+    maxContextK: 1024, // max_position_embeddings 1048576 / 1024
+    capabilities: { vlm: true, thinking: true, toolUse: true },
+  },
+  // Muse Glimmer 1.5 30B: config.json is identical to Muse Glimmer 30B except
+  // max_position_embeddings 1048576 (→ 1M) and two vision flags. 52 layers,
+  // 13 full + 39 sliding (sliding_window 2048), num_key_value_heads 2,
+  // head_dim 128. 29.78B params from the safetensors index.
+  "muse-glimmer-1.5-30b": {
+    displayName: "Muse Glimmer 1.5 30B",
+    brand: "Meta",
+    hfRepoId: "meta-models/Muse-Glimmer-1.5-30B",
+    params: 29.8e9,
+    layers: 52,
+    kvHeads: 2,
+    headDim: 128,
+    kvFormula: "hybrid",
+    fullLayers: 13,
+    slidingWindow: 2048,
+    moe: false,
+    maxContextK: 1024,
+    capabilities: { vlm: true, thinking: true, toolUse: true },
+  },
+  // Nemotron-Labs Dory2.0 4B (model_type dory2): a looped hybrid GDP/attention
+  // model. Verified against config.json: num_hidden_layers 52 (14 input + 24
+  // recurrent + 14 output), layer_types 6 full_attention + 23 linear_attention
+  // + 23 mlp, num_key_value_heads 8, head_dim 128, max_position_embeddings
+  // 262144 → 256K. Modeled at the one-loop KV footprint, which is what the
+  // card's last-loop KV caching keeps for any loop count; default per-loop
+  // caching uses up to 2.5× more attention KV at 4 loops. 4.12B params from
+  // the safetensors index.
+  "nemotron-labs-dory2.0-4b": {
+    displayName: "Nemotron-Labs Dory2.0 4B (looped, hybrid)",
+    brand: "NVIDIA",
+    hfRepoId: "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    params: 4.12e9,
+    layers: 52,
+    kvHeads: 8,
+    headDim: 128,
+    kvFormula: "linear_hybrid",
+    fullLayers: 6,
+    moe: false,
+    maxContextK: 256,
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // edama-petit-0.1-31b-a3b (nemotron_h, trained from scratch by Third
+  // Intelligence). Verified against config.json: layers_block_type 23 mamba
+  // + 23 moe + 6 attention (52 layers, same layout as Nemotron 3 Nano),
+  // num_key_value_heads 2, head_dim 128, max_position_embeddings 262144 →
+  // 256K (the card recommends ≤64K for this preview). 31.2B total / ~3.2B
+  // active per the model card.
+  "edama-petit-0.1-31b-a3b": {
+    displayName: "edama-petit 0.1 31B-A3B (MoE, hybrid)",
+    brand: "ThirdIntelligence",
+    hfRepoId: "third-intelligence/edama-petit-0.1-31b-a3b",
+    params: 31.2e9,
+    activeParams: 3.2e9,
+    layers: 52,
+    kvHeads: 2,
+    headDim: 128,
+    kvFormula: "linear_hybrid",
+    fullLayers: 6,
+    moe: true,
+    maxContextK: 256,
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // Relic-Y2K-20B-Chat (GeneralReasoning, knowledge cutoff 1999-12-31).
+  // Verified against config.json: num_hidden_layers 50, layer_types 10
+  // full_attention + 40 sliding_attention, sliding_window 1024,
+  // num_key_value_heads 8, head_dim 128, max_position_embeddings 131072 →
+  // 128K. Dense; 20.36B params from the safetensors index.
+  "relic-y2k-20b-chat": {
+    displayName: "Relic-Y2K 20B Chat",
+    brand: "GeneralReasoning",
+    hfRepoId: "GeneralReasoning/Relic-Y2K-20B-Chat",
+    params: 20.36e9,
+    layers: 50,
+    kvHeads: 8,
+    headDim: 128,
+    kvFormula: "hybrid",
+    fullLayers: 10,
+    slidingWindow: 1024,
+    moe: false,
+    maxContextK: 128,
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // llm-jp-4.2-8b-thinking (LlamaForCausalLM). Verified against config.json:
+  // num_hidden_layers 32, num_key_value_heads 8, head_dim 128,
+  // max_position_embeddings 65536 → 64K. Dense; 8.59B params from the
+  // safetensors index.
+  "llm-jp-4.2-8b-thinking": {
+    displayName: "llm-jp-4.2 8B Thinking",
+    brand: "LLMjp",
+    hfRepoId: "llm-jp/llm-jp-4.2-8b-thinking",
+    params: 8.59e9,
+    layers: 32,
+    kvHeads: 8,
+    headDim: 128,
+    moe: false,
+    maxContextK: 64,
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // Recursive Flint 1.1 (model_type flint). Verified against config.json:
+  // num_hidden_layers 49, layer_types 14 full_attention + 35
+  // sliding_attention, sliding_window 513, num_key_value_heads 4, head_dim
+  // 128, max_position_embeddings 262144 → 256K. 39.8B total / ~2.5B active
+  // per the model card.
+  "flint-v1.1": {
+    displayName: "Recursive Flint 1.1 40B-A2.5B (MoE)",
+    brand: "Recursive",
+    hfRepoId: "RecursiveSI/flint-v1.1",
+    params: 39.8e9,
+    activeParams: 2.5e9,
+    layers: 49,
+    kvHeads: 4,
+    headDim: 128,
+    kvFormula: "hybrid",
+    fullLayers: 14,
+    slidingWindow: 513,
+    moe: true,
+    maxContextK: 256,
+    capabilities: { vlm: false, thinking: true, toolUse: true },
+  },
+  // Matilda Quokka 1 40B (model_type quokka): a "retrofit" transformer built
+  // from pretrained layers of two Qwen 27B models. Verified against
+  // config.json: text num_hidden_layers 96, layer_types 24 full_attention +
+  // 72 linear_attention, num_key_value_heads 4, head_dim 256,
+  // max_position_embeddings 262144 → 256K; vision_config → VLM. 39.98B
+  // params from the safetensors index (39.10B LM + 0.46B image tower per
+  // the card).
+  "matilda-quokka-1-40b": {
+    displayName: "Matilda Quokka 1 40B (hybrid, VLM)",
+    brand: "Maincode",
+    hfRepoId: "Maincode/Matilda-Quokka-1-40B",
+    params: 39.98e9,
+    layers: 96,
+    kvHeads: 4,
+    headDim: 256,
+    kvFormula: "linear_hybrid",
+    fullLayers: 24,
+    moe: false,
+    maxContextK: 256,
+    capabilities: { vlm: true, thinking: true, toolUse: true },
+  },
 };
 
 /**
@@ -2948,6 +3116,17 @@ export const MODEL_RELEASE_DATES: Record<string, string> = {
   "nanbeige-4.3-3b": "2026-12-08",
   "molmo3-8b": "2026-12-02",
   "molmo3-4b": "2026-11-24",
+  "ling-3.3-flash": "2026-12-24",
+  "muse-glimmer-1.5-30b": "2026-12-10",
+  "nemotron-labs-dory2.0-4b": "2026-12-20",
+  "edama-petit-0.1-31b-a3b": "2026-12-14",
+  "relic-y2k-20b-chat": "2026-12-17",
+  "llm-jp-4.2-8b-thinking": "2026-12-22",
+  "flint-v1.1": "2026-12-02",
+  "matilda-quokka-1-40b": "2026-12-14",
+  // Missing dates found in the 2026-12-28 spot-check (HF createdAt):
+  "lfm3-1.7b": "2026-10-23",
+  "minimax-m3.1-flash": "2026-10-17",
 };
 
 /**
@@ -3009,6 +3188,8 @@ export const MODEL_NVFP4_REPOS: Record<string, string> = {
   "qwen3.8-max": "RadixArk/Qwen3.8-2.4T-A95B-NVFP4",
   // New in the 2026-08-31 refresh
   "muse-glimmer-30b": "RedHatAI/Muse-Glimmer-30B-NVFP4",
+  "nemotron-labs-dory2.0-4b": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4",
+  "flint-v1.1": "RecursiveSI/flint-v1.1-nvfp4",
   // New in the 2026-09-21 refresh
   "glm-5.3": "nvidia/GLM-5.3-NVFP4",
   // Still the -1017 NVFP4 build (same architecture); no -1214 NVFP4 yet.
@@ -3136,6 +3317,8 @@ export const MODEL_FP8_REPOS: Record<string, string> = {
   // New in the 2026-12-14 refresh
   // Ling-3.2-flash ships natively FP8 (quant_method=fp8, fmt=e4m3) — main repo is the FP8 build.
   "ling-3.2-flash": "inclusionAI/Ling-3.2-flash",
+  "ling-3.3-flash": "inclusionAI/Ling-3.3-flash",
+  "llm-jp-4.2-8b-thinking": "llm-jp/llm-jp-4.2-8b-thinking-FP8",
   "nanbeige-4.3-3b": "Nanbeige/Nanbeige4.3-3B-FP8",
 };
 
